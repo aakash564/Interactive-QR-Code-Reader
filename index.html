@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base href="https://ai-image-generator.example.com/"><title>Interactive QR Code Reader</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script type="importmap">
+{
+  "imports": {
+    "html5-qrcode": "https://esm.sh/html5-qrcode@2.3.4"
+  }
+}
+</script>
+<style>
+  body {
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    margin: 0;
+    padding: 0;
+    background: linear-gradient(135deg, #1a1a2e, #0f0a20); /* Darker techy background */
+    color: #fff;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+  }
+  header {
+    background-color: rgba(0, 0, 0, 0.5);
+    width: 100%;
+    padding: 1rem;
+    text-align: center;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.5);
+  }
+  h1 {
+    margin: 0;
+    font-size: 2.5rem;
+    text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
+    color: #00bcd4;
+  }
+  main {
+    max-width: 600px;
+    width: 90%;
+    padding: 1rem;
+    box-sizing: border-box;
+    background-color: rgba(255, 255, 255, 0.05);
+    border-radius: 10px;
+    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.6);
+    margin: 40px 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  /* QR Reader Container */
+  #qr-reader-container {
+    width: 100%;
+    max-width: 400px; /* Limit scanner size */
+    margin-bottom: 20px;
+    border: 3px solid #00bcd4;
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  
+  /* Styling applied to elements injected by html5-qrcode */
+  #reader video {
+    width: 100% !important; 
+    height: auto !important;
+  }
+  #reader {
+    width: 100%;
+  }
+
+
+  /* Result Styling */
+  #result-section {
+    width: 100%;
+    padding: 15px;
+    background-color: rgba(255, 255, 255, 0.1);
+    border-radius: 5px;
+    margin-top: 20px;
+    text-align: left;
+  }
+  
+  #result-section h2 {
+    font-size: 1.5rem;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+    padding-bottom: 5px;
+    margin-top: 0;
+    margin-bottom: 10px;
+    color: #00bcd4;
+  }
+  
+  #scan-result {
+    font-size: 1.1rem;
+    word-wrap: break-word;
+    min-height: 1.5em;
+    color: #fff;
+    font-weight: 500;
+  }
+  
+  #open-link-btn {
+    padding: 10px 20px;
+    margin-top: 15px;
+    background-color: #4CAF50;
+    color: white;
+    border: none;
+    border-radius: 50px; 
+    cursor: pointer;
+    font-size: 1rem;
+    transition: background-color 0.3s;
+  }
+  
+  #open-link-btn:hover {
+    background-color: #45a049;
+  }
+
+  #status-message {
+    margin-top: 20px;
+    color: #FF9800; /* Warning color for status */
+    font-weight: bold;
+  }
+</style>
+</head>
+<body>
+  <header>
+    <h1>Interactive QR Code Reader</h1>
+  </header>
+  <main>
+    <div id="qr-reader-container">
+        <div id="reader" style="width: 100%;"></div>
+    </div>
+    
+    <div id="status-message">Awaiting camera permission...</div>
+
+    <section id="result-section">
+      <h2>Scan Result</h2>
+      <p id="scan-result">No QR code scanned yet.</p>
+      <button id="open-link-btn" style="display: none;">Open Link / Data</button>
+    </section>
+  </main>
+
+  <script type="module">
+    import { Html5Qrcode } from 'html5-qrcode';
+
+    const resultElement = document.getElementById('scan-result');
+    const statusMessage = document.getElementById('status-message');
+    const openLinkBtn = document.getElementById('open-link-btn');
+    const qrCodeId = 'reader';
+    let lastDecodedText = '';
+
+    const html5QrcodeScanner = new Html5Qrcode(qrCodeId);
+
+    // Configuration for scanner
+    const config = {
+        fps: 10,
+        qrbox: { width: 250, height: 250 },
+        aspectRatio: 1.0,
+        disableFlip: false 
+    };
+    
+    function displayResult(decodedText) {
+        lastDecodedText = decodedText;
+        resultElement.textContent = decodedText;
+        openLinkBtn.style.display = 'block';
+
+        let isLink = false;
+        let buttonText = 'Copy Data'; // Default action is copy
+
+        // Attempt to parse as URL
+        try {
+            const url = new URL(decodedText);
+            if (url.protocol === 'http:' || url.protocol === 'https:') {
+                isLink = true;
+                buttonText = 'Open Link';
+            }
+        } catch (e) {
+            // Not a valid URL constructor input
+        }
+        
+        openLinkBtn.textContent = buttonText;
+        
+        openLinkBtn.onclick = () => {
+            if (isLink) {
+                window.open(lastDecodedText, '_blank');
+            } else {
+                // Copy data to clipboard
+                if (navigator.clipboard) {
+                     navigator.clipboard.writeText(lastDecodedText).then(() => {
+                         alert('Data copied to clipboard!');
+                     }).catch(err => {
+                         console.error('Could not copy text: ', err);
+                         alert('Could not copy data to clipboard.');
+                     });
+                } else {
+                    alert(`Data: ${lastDecodedText}`);
+                }
+            }
+        };
+        
+        statusMessage.textContent = 'Scan successful! Paused.';
+    }
+
+    // This function runs every time a QR code is detected
+    function onScanSuccess(decodedText, decodedResult) {
+        // Prevent continuous processing if the code is the same
+        if (decodedText !== lastDecodedText) {
+            console.log(`Code matched = ${decodedText}`, decodedResult);
+            // Vibrate device on successful scan if supported
+            if (window.navigator.vibrate) {
+                window.navigator.vibrate(200);
+            }
+            
+            // Stop scanning immediately after the first successful scan
+            // We use .pause() so we can potentially resume later if needed, but for a simple read, stopping is clearer.
+            // html5QrcodeScanner.stop() is cleaner if we don't plan on resuming easily.
+            // Given the interactive nature, let's keep it paused and let the user refresh/re-scan if needed.
+            html5QrcodeScanner.pause(); 
+            displayResult(decodedText);
+        }
+    }
+
+    function onScanError(errorMessage) {
+        // Suppress minor errors/noise, only log to console
+    }
+
+    async function startScanner() {
+        try {
+            statusMessage.textContent = 'Requesting camera access...';
+            
+            // Attempt to find the environment (rear) camera
+            const devices = await Html5Qrcode.getCameras();
+            if (devices.length === 0) {
+                throw new Error("No cameras detected on this device.");
+            }
+            
+            // Determine camera source: prefer 'environment' facing mode
+            const cameraConstraint = { facingMode: "environment" };
+
+            // Note: html5QrcodeScanner.start accepts cameraId, or constraint object.
+            await html5QrcodeScanner.start(
+                cameraConstraint, 
+                config,
+                onScanSuccess,
+                onScanError
+            );
+            statusMessage.textContent = 'Camera started. Point towards a QR code.';
+            resultElement.textContent = 'Scanning...';
+
+
+        } catch (err) {
+            let errorMsg = err.message || "Unknown error";
+            if (errorMsg.includes('Permission denied')) {
+                 errorMsg = "Camera access denied. Please allow camera permission.";
+            } else if (errorMsg.includes('No cameras detected')) {
+                 errorMsg = "No cameras detected on this device.";
+            } else {
+                 errorMsg = `Error starting scanner: ${errorMsg}`;
+            }
+
+            statusMessage.textContent = `Error: ${errorMsg}`;
+            resultElement.textContent = 'Camera unavailable.';
+            openLinkBtn.style.display = 'none';
+            console.error("Camera start error:", err);
+        }
+    }
+
+    // Initializing the scanner
+    window.addEventListener('load', startScanner);
+  </script>
+</body>
+</html>
